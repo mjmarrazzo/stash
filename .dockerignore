@@ -1,0 +1,12 @@
+.git
+.agent-plans
+data
+tmp
+backend/bin
+frontend/node_modules
+frontend/.svelte-kit
+frontend/build
+frontend/test-results
+frontend/playwright-report
+*.log
+

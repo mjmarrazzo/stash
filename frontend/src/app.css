@@ -1,0 +1,70 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Stash "Hairline Hybrid" — token values (RGB triplets for <alpha-value> support) */
+:root {
+  --page: 250 250 249;
+  --surface: 255 255 255;
+  --surface-2: 244 243 241;
+  --edge: 232 230 227;
+  --edge-strong: 217 215 211;
+  --ink: 27 27 31;
+  --ink-sub: 110 110 118;
+  --ink-faint: 157 157 163;
+  --accent: 46 95 232;
+  --accent-ink: 255 255 255;
+  --accent-soft: 235 240 254;
+  --danger: 199 58 40;
+  --warn: 160 106 20;
+  --skel-1: 239 237 234;
+  --skel-2: 227 225 221;
+  color-scheme: light;
+}
+
+.dark {
+  --page: 11 14 20;
+  --surface: 18 22 32;
+  --surface-2: 24 29 41;
+  --edge: 34 41 56;
+  --edge-strong: 49 58 77;
+  --ink: 232 235 244;
+  --ink-sub: 152 160 179;
+  --ink-faint: 105 112 132;
+  --accent: 132 167 255;
+  --accent-ink: 11 14 20;
+  --accent-soft: 27 39 69;
+  --danger: 255 107 87;
+  --warn: 226 176 90;
+  --skel-1: 22 27 38;
+  --skel-2: 32 38 53;
+  color-scheme: dark;
+}
+
+body {
+  @apply bg-page text-ink font-sans;
+  min-height: 100vh;
+  margin: 0;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+/* Skeleton shimmer fill — pair with `animate-shimmer` */
+.skeleton {
+  background-image: linear-gradient(
+    90deg,
+    rgb(var(--skel-1)) 25%,
+    rgb(var(--skel-2)) 40%,
+    rgb(var(--skel-1)) 55%
+  );
+  background-size: 300% 100%;
+}
+
+.focus-ring {
+  @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-page;
+}

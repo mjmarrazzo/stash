@@ -1,0 +1,49 @@
+{
+  "workspace": ".agent-plans/2026-06-07-stash",
+  "spec": "spec.v1.md",
+  "plan": "plan.v1.md",
+  "status": "PASSED",
+  "completedAt": "2026-06-07T00:44:00-05:00",
+  "notes": [
+    "Local default go binary/GOROOT is misconfigured in this environment, so Go verification used /opt/homebrew/bin/go with GOROOT=/opt/homebrew/Cellar/go/1.25.6/libexec and GOCACHE=/private/tmp/stash-go-cache.",
+    "Playwright e2e and Docker commands required escalation because localhost binding and Docker socket access are outside the sandbox.",
+    "Playwright Chromium was installed before e2e verification."
+  ],
+  "commands": [
+    {
+      "command": "GOROOT=/opt/homebrew/Cellar/go/1.25.6/libexec GOCACHE=/private/tmp/stash-go-cache /opt/homebrew/bin/go test ./...",
+      "status": "PASSED",
+      "summary": "All backend packages passed."
+    },
+    {
+      "command": "pnpm --dir frontend check",
+      "status": "PASSED",
+      "summary": "svelte-check found 0 errors and 0 warnings."
+    },
+    {
+      "command": "pnpm --dir frontend test -- --run",
+      "status": "PASSED",
+      "summary": "Vitest API client tests passed: 3 tests."
+    },
+    {
+      "command": "pnpm --dir frontend build",
+      "status": "PASSED",
+      "summary": "SvelteKit static build completed."
+    },
+    {
+      "command": "pnpm --dir frontend e2e",
+      "status": "PASSED",
+      "summary": "Playwright passed 8 tests across desktop and mobile Chromium."
+    },
+    {
+      "command": "docker build -t stash:dev .",
+      "status": "PASSED",
+      "summary": "Single-container image built successfully."
+    },
+    {
+      "command": "docker run --rm -d --name stash-smoke -p 4190:8080 -e STASH_AUTH_REQUIRED=false -e STASH_DATA_DIR=/data stash:dev; curl -s http://127.0.0.1:4190/healthz; docker stop stash-smoke",
+      "status": "PASSED",
+      "summary": "Container booted and /healthz returned {\"ok\":true}; container was stopped."
+    }
+  ]
+}

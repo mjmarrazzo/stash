@@ -1,0 +1,24 @@
+services:
+  stash:
+    build: .
+    image: stash:dev
+    ports:
+      - "8080:8080"
+    environment:
+      STASH_ADDR: ":8080"
+      STASH_DATA_DIR: "/data"
+      STASH_PUBLIC_URL: "http://localhost:8080"
+      STASH_AUTH_REQUIRED: "true"
+      STASH_AUTH_SECRET: "change-me"
+      STASH_SHARE_LINKS_ENABLED: "true"
+      STASH_DEFAULT_RETENTION: "24h"
+      STASH_MAX_RETENTION: "720h"
+      STASH_CLEANUP_INTERVAL: "5m"
+      STASH_MAX_UPLOAD_BYTES: "26214400"
+    volumes:
+      - stash-data:/data
+    restart: unless-stopped
+
+volumes:
+  stash-data:
+
