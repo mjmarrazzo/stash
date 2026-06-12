@@ -11,3 +11,4 @@
 *.log
 
 /.playwright-mcp/
+/.agent-plans/
