@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ChevronDown, Moon, RefreshCw, Sun } from 'lucide-svelte';
+  import { ChevronDown, Moon, RefreshCw, Sun } from '@lucide/svelte';
   import { isDark, toggleTheme } from '$lib/theme';
   import { orderEntries, type Sort } from '$lib/stash';
   import { watchEntries } from '$lib/events';

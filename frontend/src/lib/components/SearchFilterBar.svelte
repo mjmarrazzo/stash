@@ -1,7 +1,7 @@
 <script lang="ts">
   import {
-    ArrowDownWideNarrow, ChevronDown, File, Image, Layers, Link2, Search, Text, Trash2
-  } from 'lucide-svelte';
+    ArrowDownWideNarrow, ChevronDown, File, Image, Layers, LinkHorizontal, Search, TextAlignStart, Trash
+  } from '@lucide/svelte';
   import type { Sort } from '$lib/stash';
 
   let { q = $bindable(), type = $bindable(), sort = $bindable(), count, onclear }: {
@@ -14,8 +14,8 @@
 
   const kinds = [
     { value: '', label: 'All', icon: Layers },
-    { value: 'text', label: 'Text', icon: Text },
-    { value: 'url', label: 'Links', icon: Link2 },
+    { value: 'text', label: 'Text', icon: TextAlignStart },
+    { value: 'url', label: 'Links', icon: LinkHorizontal },
     { value: 'image', label: 'Images', icon: Image },
     { value: 'file', label: 'Files', icon: File }
   ];
@@ -63,7 +63,7 @@
   </div>
   {#if count}
     <button title="Clear all" aria-label="Clear all" class:invisible={!!q || !!type} class="action !px-2 hover:text-danger" onclick={onclear}>
-      <Trash2 size={15} /><span class="hidden text-[13px] sm:inline">Clear all</span>
+      <Trash size={15} /><span class="hidden text-[13px] sm:inline">Clear all</span>
     </button>
   {/if}
 </div>

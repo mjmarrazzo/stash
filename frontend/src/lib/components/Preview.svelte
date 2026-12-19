@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Copy, Download, ExternalLink, QrCode, Trash2 } from 'lucide-svelte';
+  import { Copy, Download, ExternalLink, QrCode, Trash } from '@lucide/svelte';
   import { formatSize } from '$lib/format';
   import { entryView } from '$lib/stash';
   import type { Entry } from '$lib/types';
@@ -37,7 +37,7 @@
     {#if onshare}
       <button class="icon" title="Share QR code" aria-label="Share QR" onclick={() => onshare?.(entry)}><QrCode size={18} /></button>
     {/if}
-    <button class="icon ml-auto hover:text-danger" title="Delete" aria-label="Delete" onclick={() => ondelete(entry)}><Trash2 size={17} /></button>
+    <button class="icon ml-auto hover:text-danger" title="Delete" aria-label="Delete" onclick={() => ondelete(entry)}><Trash size={17} /></button>
   </div>
   {#if feedback}<div class="feedback" role="status">{feedback}</div>{/if}
 </Dialog>

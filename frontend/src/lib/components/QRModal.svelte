@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Check, Copy } from 'lucide-svelte';
+  import { Check, Copy } from '@lucide/svelte';
   import Dialog from './Dialog.svelte';
   import { createShare } from '$lib/api';
   import { shareLink } from '$lib/stash';

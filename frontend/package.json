@@ -13,10 +13,10 @@
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
+    "@lucide/svelte": "^1.94.0",
     "@sveltejs/adapter-static": "^3.0.0",
     "@sveltejs/kit": "^2.0.0",
     "@sveltejs/vite-plugin-svelte": "^5.0.0",
-    "lucide-svelte": "^0.468.0",
     "qrcode": "^1.5.4",
     "svelte": "^5.0.0"
   },
