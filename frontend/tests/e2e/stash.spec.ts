@@ -178,3 +178,23 @@ test('uploads, previews, and downloads an image', async ({ page }) => {
   await dialog.getByRole('link', { name: 'Download' }).click();
   expect((await download).suggestedFilename()).toBe('stash.png');
 });
+
+test('copies over plain HTTP, where navigator.clipboard is missing', async ({ context, page }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByLabel('New stash').fill('insecure copy');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.evaluate(() => {
+    const real = navigator.clipboard;
+    Object.assign(window, { realClipboard: real });
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+  });
+  const read = () => page.evaluate(() => (window as unknown as { realClipboard: Clipboard }).realClipboard.readText());
+  await page.getByRole('button', { name: 'Copy', exact: true }).click();
+  await expect.poll(read).toBe('insecure copy');
+
+  // Inside a modal dialog the fallback has to work too.
+  await page.evaluate(() => (window as unknown as { realClipboard: Clipboard }).realClipboard.writeText('reset'));
+  await page.getByRole('button', { name: 'Preview insecure copy' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Copy', exact: true }).click();
+  await expect.poll(read).toBe('insecure copy');
+});

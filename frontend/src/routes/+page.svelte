@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { copyText } from '$lib/clipboard';
   import { onMount } from 'svelte';
   import { ChevronDown, Moon, RefreshCw, Sun } from '@lucide/svelte';
   import { isDark, toggleTheme } from '$lib/theme';
@@ -171,7 +172,7 @@
 
   async function copyEntry(value: string) {
     try {
-      await navigator.clipboard.writeText(value);
+      await copyText(value);
       toast = 'Copied';
     } catch {
       toast = 'Clipboard unavailable. Select the text in the preview to copy it.';
