@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { copyText } from '$lib/clipboard';
   import { onMount } from 'svelte';
   import { Check, Copy } from '@lucide/svelte';
   import Dialog from './Dialog.svelte';
@@ -40,7 +41,7 @@
 
   async function copyLink() {
     try {
-      await navigator.clipboard.writeText(value);
+      await copyText(value);
       feedback = 'Copied';
     } catch {
       field?.select();
