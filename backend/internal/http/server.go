@@ -67,6 +67,7 @@ func NewServer(svc *app.Service, cfg Config) *echo.Echo {
 	api.POST("/entries/:id/share", server.createShare)
 	api.DELETE("/entries/:id/share", server.revokeShare)
 	api.GET("/status", server.status)
+	api.GET("/events", server.events)
 
 	if cfg.StaticDir != "" {
 		e.File("/", filepath.Join(cfg.StaticDir, "index.html"))

@@ -21,15 +21,15 @@ describe('timeLeft', () => {
 
   it('marks under an hour as warn (minutes)', () => {
     const r = timeLeft(new Date(now + 51 * 60_000).toISOString(), now);
-    expect(r).toEqual({ label: '51 m left', warn: true, expired: false });
+    expect(r).toEqual({ label: '51m left', warn: true, expired: false });
   });
   it('reports hours without warn', () => {
     const r = timeLeft(new Date(now + 23 * 3_600_000).toISOString(), now);
-    expect(r).toEqual({ label: '23 h left', warn: false, expired: false });
+    expect(r).toEqual({ label: '23h left', warn: false, expired: false });
   });
   it('reports days past 48h', () => {
     const r = timeLeft(new Date(now + 7 * 24 * 3_600_000).toISOString(), now);
-    expect(r.label).toBe('7 d left');
+    expect(r.label).toBe('7d left');
   });
   it('flags expired', () => {
     const r = timeLeft(new Date(now - 1000).toISOString(), now);
@@ -44,4 +44,10 @@ describe('kindTag', () => {
     expect(kindTag('image')).toBe('IMAGE');
     expect(kindTag('file')).toBe('FILE');
   });
+});
+
+it('shows a full day immediately after saving and never shows zero minutes', () => {
+  const now = Date.UTC(2026, 5, 12, 12);
+  expect(timeLeft(new Date(now + 86400000 - 1).toISOString(), now).label).toBe('24h left');
+  expect(timeLeft(new Date(now + 1).toISOString(), now).label).toBe('<1m left');
 });

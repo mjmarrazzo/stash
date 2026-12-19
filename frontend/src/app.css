@@ -2,69 +2,82 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Stash "Hairline Hybrid" — token values (RGB triplets for <alpha-value> support) */
 :root {
-  --page: 250 250 249;
-  --surface: 255 255 255;
-  --surface-2: 244 243 241;
-  --edge: 232 230 227;
-  --edge-strong: 217 215 211;
-  --ink: 27 27 31;
-  --ink-sub: 110 110 118;
-  --ink-faint: 157 157 163;
-  --accent: 46 95 232;
-  --accent-ink: 255 255 255;
-  --accent-soft: 235 240 254;
-  --danger: 199 58 40;
-  --warn: 160 106 20;
-  --skel-1: 239 237 234;
-  --skel-2: 227 225 221;
+  --page: #f8f9fd;
+  --surface: #fff;
+  --muted: #f1f2f8;
+  --edge: #e0e2ed;
+  --ink: #1f2033;
+  --sub: #63677f;
+  --accent: #6244d8;
+  --tint: #ede9ff;
+  --danger: #bf314e;
+  --warn: #ab610c;
+  --shadow: 0 2px 5px #29205b06, 0 10px 28px -10px #402e8814;
   color-scheme: light;
 }
 
 .dark {
-  --page: 11 14 20;
-  --surface: 18 22 32;
-  --surface-2: 24 29 41;
-  --edge: 34 41 56;
-  --edge-strong: 49 58 77;
-  --ink: 232 235 244;
-  --ink-sub: 152 160 179;
-  --ink-faint: 105 112 132;
-  --accent: 132 167 255;
-  --accent-ink: 11 14 20;
-  --accent-soft: 27 39 69;
-  --danger: 255 107 87;
-  --warn: 226 176 90;
-  --skel-1: 22 27 38;
-  --skel-2: 32 38 53;
+  --page: #11111b;
+  --surface: #1d1e2b;
+  --muted: #292a3a;
+  --edge: #343548;
+  --ink: #f3f2ff;
+  --sub: #b3b4cb;
+  --accent: #b5a2ff;
+  --tint: #342c56;
+  --danger: #ff8b9f;
+  --warn: #f9b960;
+  --shadow: 0 6px 24px #0002;
   color-scheme: dark;
 }
 
 body {
-  @apply bg-page text-ink font-sans;
-  min-height: 100vh;
-  margin: 0;
+  @apply min-h-screen bg-page font-sans text-sm text-ink antialiased;
 }
 
-button,
-input,
-textarea,
-select {
-  font: inherit;
+html:has(dialog[open]) { overflow: hidden; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+input::placeholder, textarea::placeholder { color: var(--sub); opacity: .85; }
+svg { flex-shrink: 0; }
+button, a, select {
+  -webkit-tap-highlight-color: transparent;
+  transition: color .15s, background-color .15s, box-shadow .15s;
+}
+button:disabled, select:disabled { cursor: not-allowed; }
+
+@layer components {
+  .panel {
+    @apply rounded-2xl border border-edge bg-surface;
+    box-shadow: var(--shadow);
+  }
+  .action, .icon, .primary {
+    @apply inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-[10px] font-medium;
+  }
+  .action, .icon { @apply text-sub hover:bg-muted hover:text-ink; }
+  .action { @apply px-3; }
+  .icon { @apply w-10; }
+  .primary {
+    @apply bg-[#6847e9] px-5 font-semibold text-white hover:bg-[#5737d6];
+    box-shadow: inset 0 1px 0 #ffffff30, 0 2px 4px #3c247026;
+  }
+  .primary:disabled { @apply bg-[#8067df] shadow-none; }
+  .field {
+    @apply flex items-center gap-2 rounded-[10px] border border-edge bg-surface px-3 text-sub focus-within:border-accent;
+  }
+  .select {
+    @apply relative inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] px-3 font-medium text-sub hover:bg-muted hover:text-ink;
+  }
+  .select select { @apply absolute inset-0 h-full w-full cursor-pointer opacity-0; }
+  .select:has(:focus-visible) { outline: 2px solid var(--accent); }
+  .feedback {
+    @apply fixed bottom-6 left-1/2 z-50 w-max max-w-[90vw] -translate-x-1/2 rounded-xl bg-ink px-4 py-3 text-center font-medium text-page shadow-lg;
+  }
 }
 
-/* Skeleton shimmer fill — pair with `animate-shimmer` */
-.skeleton {
-  background-image: linear-gradient(
-    90deg,
-    rgb(var(--skel-1)) 25%,
-    rgb(var(--skel-2)) 40%,
-    rgb(var(--skel-1)) 55%
-  );
-  background-size: 300% 100%;
-}
-
-.focus-ring {
-  @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-page;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, *::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
 }

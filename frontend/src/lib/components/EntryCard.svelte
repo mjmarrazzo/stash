@@ -1,64 +1,69 @@
 <script lang="ts">
+  import { Clock3, Copy, Download, ExternalLink, File, Image, Link2, QrCode, Text, Trash2 } from 'lucide-svelte';
   import type { Entry } from '$lib/types';
-  import { formatSize, timeLeft, kindTag } from '$lib/format';
+  import { formatSize, timeLeft } from '$lib/format';
+  import { entryView } from '$lib/stash';
 
-  let {
-    entry,
-    oncopy,
-    ondelete,
-    onshare,
-    onpreview
-  }: {
+  let { entry, now, oncopy, ondelete, onshare, onpreview }: {
     entry: Entry;
-    oncopy: (entry: Entry) => void;
+    now: number;
+    oncopy: (value: string) => void;
     ondelete: (entry: Entry) => void;
-    onshare: (entry: Entry) => void;
+    onshare?: (entry: Entry) => void;
     onpreview: (entry: Entry) => void;
   } = $props();
 
-  let ttl = $derived(timeLeft(entry.expiresAt));
-  const copyable = $derived(entry.type === 'text' || entry.type === 'url');
+  const icons = { text: Text, url: Link2, image: Image, file: File };
+  const Icon = $derived(icons[entry.type]);
+  const ttl = $derived(timeLeft(entry.expiresAt, now));
+  const view = $derived(entryView(entry));
 </script>
 
-<article class="flex items-center gap-3 border-t border-edge px-4 py-3 first:border-t-0">
-  <!-- leading: thumbnail or kind tag -->
+<article class="flex items-center gap-1 px-2 py-3 sm:gap-4 sm:px-4 sm:py-4">
   <button
-    type="button"
+    class="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg text-left hover:text-accent sm:gap-3.5"
     onclick={() => onpreview(entry)}
     aria-label="Preview {entry.title}"
-    class="focus-ring flex h-[38px] w-[38px] shrink-0 items-center justify-center overflow-hidden rounded-field border border-edge bg-surface-2"
   >
-    {#if entry.thumbnailUrl}
-      <img src={entry.thumbnailUrl} alt="" class="h-full w-full object-cover" />
+    <span class="tile {entry.type} grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-[10px] bg-tint text-accent sm:h-11 sm:w-11">
+      {#if entry.thumbnailUrl}
+        <img src={entry.thumbnailUrl} alt="" class="h-full w-full object-cover" />
+      {:else}
+        <Icon size={20} />
+      {/if}
+    </span>
+    <span class="min-w-0">
+      <span class="block truncate font-medium sm:text-[15px]">{entry.title}</span>
+      <span class="mt-1 flex items-center gap-1.5 whitespace-nowrap text-xs text-sub">
+        <Clock3 size={13} />
+        <span class:text-warn={ttl.warn}>{ttl.label}</span>
+        <span class="max-[359px]:hidden">· &nbsp;{formatSize(entry.sizeBytes)}</span>
+      </span>
+    </span>
+  </button>
+  <div class="flex shrink-0 items-center sm:gap-1">
+    {#if view.link}
+      <a aria-label="Open" title="Open link" class="icon hidden sm:flex" href={view.link} target="_blank" rel="noreferrer"><ExternalLink size={17} /></a>
+    {/if}
+    {#if view.copy}
+      <button aria-label="Copy" title="Copy" class="action !px-2.5 text-accent hover:bg-tint hover:text-accent" onclick={() => oncopy(view.copy!)}>
+        <Copy size={17} /><span class="hidden sm:inline">Copy</span>
+      </button>
     {:else}
-      <span class="font-mono text-tag uppercase text-accent">{kindTag(entry.type)}</span>
+      <a aria-label="Download" title="Download" class="action !px-2.5 text-accent hover:bg-tint hover:text-accent" href={entry.contentUrl} download={entry.filename || entry.title}>
+        <Download size={17} /><span class="hidden sm:inline">Download</span>
+      </a>
     {/if}
-  </button>
-
-  <!-- middle: title + meta -->
-  <button
-    type="button"
-    onclick={() => onpreview(entry)}
-    class="min-w-0 flex-1 text-left"
-  >
-    <p class="truncate text-label text-ink">{entry.title}</p>
-    <p class="mt-1 font-mono text-meta text-ink-faint">
-      {#if entry.sizeBytes > 0}{formatSize(entry.sizeBytes)} · {/if}<span class={ttl.warn ? 'text-warn' : ''}>{ttl.label}</span>
-    </p>
-  </button>
-
-  <!-- trailing: actions -->
-  <div class="flex shrink-0 items-center gap-3 font-mono text-tag">
-    {#if copyable}
-      <button type="button" aria-label="Copy" onclick={() => oncopy(entry)} class="text-accent hover:opacity-80">COPY</button>
+    {#if onshare}
+      <button aria-label="Share QR" title="Share QR code" class="icon" onclick={() => onshare?.(entry)}><QrCode size={18} /></button>
     {/if}
-    {#if entry.type === 'url' && entry.url}
-      <a aria-label="Open" href={entry.url} target="_blank" rel="noreferrer" class="text-ink-sub hover:text-ink">OPEN</a>
-    {/if}
-    {#if entry.type === 'image' || entry.type === 'file'}
-      <a aria-label="Download" href={entry.contentUrl} class="text-ink-sub hover:text-ink">GET</a>
-    {/if}
-    <button type="button" aria-label="Share QR" onclick={() => onshare(entry)} class="text-ink-sub hover:text-ink">QR</button>
-    <button type="button" aria-label="Delete" onclick={() => ondelete(entry)} class="text-ink-sub hover:text-danger">DEL</button>
+    <button aria-label="Delete" title="Delete" class="icon hover:text-danger" onclick={() => ondelete(entry)}><Trash2 size={17} /></button>
   </div>
 </article>
+
+<style>
+  .tile.url { background: #e3f1ff; color: #2166ba; }
+  .tile.file { background: #fff0d7; color: #a25c00; }
+  :global(.dark) .tile.url { background: #203758; color: #95c9ff; }
+  :global(.dark) .tile.file { background: #453224; color: #ffbc75; }
+</style>

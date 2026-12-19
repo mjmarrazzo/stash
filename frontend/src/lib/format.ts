@@ -13,26 +13,27 @@ export function formatSize(bytes: number): string {
 }
 
 export interface TimeLeft {
-  /** e.g. "23 h left", "51 m left", "expired". */
+  /** e.g. "23h left", "51m left", "expired". */
   label: string;
   /** true when under 60 minutes remain (drives the warn color). */
   warn: boolean;
   expired: boolean;
 }
 
-/** Time remaining until an ISO timestamp, relative to `now` (defaults to Date.now()). */
-export function timeLeft(expiresAt: string, now: number = Date.now()): TimeLeft {
+/** Time remaining until an ISO timestamp, relative to `now`. */
+export function timeLeft(expiresAt: string, now: number): TimeLeft {
   const end = new Date(expiresAt).getTime();
   const ms = end - now;
   if (!Number.isFinite(end)) return { label: '—', warn: false, expired: false };
   if (ms <= 0) return { label: 'expired', warn: true, expired: true };
 
-  const mins = Math.floor(ms / 60000);
-  if (mins < 60) return { label: `${mins} m left`, warn: true, expired: false };
-  const hours = Math.floor(mins / 60);
-  if (hours < 48) return { label: `${hours} h left`, warn: false, expired: false };
-  const days = Math.floor(hours / 24);
-  return { label: `${days} d left`, warn: false, expired: false };
+  if (ms < 60_000) return { label: '<1m left', warn: true, expired: false };
+  const mins = ms / 60_000;
+  if (mins < 60) return { label: `${Math.round(mins)}m left`, warn: true, expired: false };
+  const hours = mins / 60;
+  if (hours < 48) return { label: `${Math.round(hours)}h left`, warn: false, expired: false };
+  const days = Math.round(hours / 24);
+  return { label: `${days}d left`, warn: false, expired: false };
 }
 
 /** Compact a Go-style duration string, dropping zero-valued units: "24h0m0s" → "24h", "10m0s" → "10m". */

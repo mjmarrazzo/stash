@@ -1,73 +1,86 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { X } from 'lucide-svelte';
+  import { Check, Copy } from 'lucide-svelte';
+  import Dialog from './Dialog.svelte';
+  import { createShare } from '$lib/api';
+  import { shareLink } from '$lib/stash';
+  import type { Entry } from '$lib/types';
 
-  let { open, value, title, onclose }: { open: boolean; value: string; title: string; onclose: () => void } = $props();
+  let { entry, onclose, onshared }: {
+    entry: Entry;
+    onclose: () => void;
+    onshared: (id: string) => void;
+  } = $props();
+
+  let value = $state('');
   let dataUrl = $state('');
-  let copied = $state(false);
-
-  $effect(() => {
-    if (open && value) {
-      import('qrcode').then(({ toDataURL }) =>
-        toDataURL(value, { margin: 1, width: 444 }).then((next) => (dataUrl = next))
-      );
-    }
-  });
+  let feedback = $state('');
+  let error = $state('');
+  let loading = $state(false);
+  let field = $state<HTMLInputElement>();
 
   onMount(() => {
-    dataUrl = '';
+    if (!entry.shareEnabled) generate();
   });
+
+  async function generate() {
+    loading = true;
+    try {
+      const result = await createShare(entry.id);
+      onshared(entry.id);
+      value = shareLink(result.shareUrl, window.location.origin);
+      const { toDataURL } = await import('qrcode');
+      dataUrl = await toDataURL(value, { margin: 3, width: 448 });
+    } catch {
+      error = value ? 'QR code unavailable. Copy the link below.' : 'Could not share this entry. Refresh and try again.';
+    } finally {
+      loading = false;
+    }
+  }
 
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(value);
-      copied = true;
-      setTimeout(() => (copied = false), 1500);
+      feedback = 'Copied';
     } catch {
-      /* ignore */
+      field?.select();
+      feedback = 'Copy the selected link manually.';
     }
   }
 </script>
 
-{#if open}
-  <button
-    class="fixed inset-0 z-40 flex animate-fadeIn items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
-    aria-label="Close"
-    onclick={onclose}
-  ></button>
-  <div
-    class="fixed inset-x-0 bottom-0 z-50 animate-sheetIn rounded-t-[20px] bg-surface px-5 pb-12 pt-2.5 shadow-modal sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[330px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:animate-modalIn sm:rounded-card sm:px-5 sm:pb-5 sm:pt-5"
-    role="dialog"
-    aria-modal="true"
-    aria-label="Share entry"
-  >
-    <div class="mx-auto mb-3 h-1 w-9 rounded-full bg-edge-strong sm:hidden"></div>
-
-    <div class="flex items-start justify-between gap-3">
-      <div class="min-w-0">
-        <h2 class="text-title text-ink">Share entry</h2>
-        <p class="mt-0.5 truncate font-mono text-meta text-ink-sub">{title}</p>
-      </div>
-      <button class="focus-ring -mr-1 rounded-btn p-1 text-ink-sub hover:text-ink" type="button" onclick={onclose} aria-label="Close QR">
-        <X size={18} />
-      </button>
-    </div>
-
-    <div class="mt-4 grid place-items-center rounded-field border border-edge bg-surface p-3">
+<Dialog title="Share entry" {onclose}>
+  <p class="truncate text-sub">{entry.title}</p>
+  {#if error}<p role="alert" class="mt-4 text-danger">{error}</p>{/if}
+  {#if loading || value}
+    <div class="mx-auto my-4 grid overflow-hidden aspect-square w-56 max-w-full place-items-center rounded-xl bg-white">
       {#if dataUrl}
-        <img src={dataUrl} alt="QR code" class="h-[222px] w-[222px]" />
-      {:else}
-        <div class="skeleton h-[222px] w-[222px] animate-shimmer rounded"></div>
+        <img src={dataUrl} alt="QR code" width="224" height="224" />
+      {:else if loading}
+        <span class="text-gray-600">Creating QR code…</span>
       {/if}
     </div>
-
-    <div class="mt-3 flex items-center gap-2 rounded-btn border border-edge px-2.5 py-1.5">
-      <input readonly value={value} class="min-w-0 flex-1 bg-transparent font-mono text-meta text-ink-sub outline-none" />
-      <button type="button" onclick={copyLink} class="shrink-0 font-mono text-tag text-accent hover:opacity-80">
-        {copied ? 'COPIED' : 'COPY'}
+    <div class="field !pr-0">
+      <input
+        bind:this={field}
+        readonly
+        aria-label="Share link"
+        {value}
+        class="min-w-0 flex-1 bg-transparent text-ink outline-none"
+        onfocus={() => field?.select()}
+      />
+      <button class="icon text-accent" aria-label="Copy link" disabled={!value} onclick={copyLink}>
+        {#if feedback === 'Copied'}<Check size={17} />{:else}<Copy size={17} />{/if}
       </button>
     </div>
-
-    <p class="mt-2 text-caption text-ink-faint">Anyone on your network with this link can view the entry.</p>
-  </div>
-{/if}
+    <p class="mt-3 min-h-10 text-[13px] leading-5 text-sub" role="status">
+      {feedback || 'Anyone who can reach this server can use the link until the entry expires.'}
+    </p>
+  {:else if !error}
+    <p class="mt-4">Creating a new QR code will disable the previous share link.</p>
+    <div class="mt-5 flex justify-end gap-2">
+      <button class="action" onclick={onclose}>Cancel</button>
+      <button class="primary" onclick={generate}>Replace link</button>
+    </div>
+  {/if}
+</Dialog>

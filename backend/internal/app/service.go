@@ -10,6 +10,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mjmarrazzo/stash/backend/internal/domain"
@@ -70,6 +71,8 @@ type Service struct {
 	thumbs     Thumbnailer
 	clock      Clock
 	tokens     TokenGenerator
+	mu         sync.Mutex
+	changed    chan struct{}
 	lastResult CleanupResult
 }
 
@@ -170,6 +173,7 @@ func (s *Service) CreateTextEntry(ctx context.Context, input CreateTextInput) (E
 	if err := s.repo.CreateEntry(ctx, entry); err != nil {
 		return Entry{}, err
 	}
+	s.notifyChange()
 	return entry, nil
 }
 
@@ -246,6 +250,7 @@ func (s *Service) CreateUploadEntry(ctx context.Context, input CreateUploadInput
 		}
 		return Entry{}, err
 	}
+	s.notifyChange()
 	return entry, nil
 }
 
@@ -301,7 +306,11 @@ func (s *Service) DeleteEntry(ctx context.Context, id string) error {
 		return err
 	}
 	s.deleteBlobs(ctx, entry)
-	return s.repo.DeleteEntry(ctx, id)
+	if err := s.repo.DeleteEntry(ctx, id); err != nil {
+		return err
+	}
+	s.notifyChange()
+	return nil
 }
 
 func (s *Service) ClearEntries(ctx context.Context) (int, error) {
@@ -311,6 +320,9 @@ func (s *Service) ClearEntries(ctx context.Context) (int, error) {
 	}
 	for _, entry := range entries {
 		s.deleteBlobs(ctx, entry)
+	}
+	if len(entries) > 0 {
+		s.notifyChange()
 	}
 	return len(entries), nil
 }
@@ -329,11 +341,16 @@ func (s *Service) CreateShare(ctx context.Context, id string) (string, error) {
 	if err := s.repo.UpdateShare(ctx, id, true, HashToken(token)); err != nil {
 		return "", err
 	}
+	s.notifyChange()
 	return token, nil
 }
 
 func (s *Service) RevokeShare(ctx context.Context, id string) error {
-	return s.repo.UpdateShare(ctx, id, false, "")
+	if err := s.repo.UpdateShare(ctx, id, false, ""); err != nil {
+		return err
+	}
+	s.notifyChange()
+	return nil
 }
 
 func (s *Service) GetSharedEntry(ctx context.Context, token string) (Entry, error) {
@@ -369,7 +386,12 @@ func (s *Service) RunCleanup(ctx context.Context, batchSize int) (CleanupResult,
 		return CleanupResult{}, err
 	}
 	result := CleanupResult{Deleted: len(ids), RunAt: now}
+	s.mu.Lock()
 	s.lastResult = result
+	s.mu.Unlock()
+	if result.Deleted > 0 {
+		s.notifyChange()
+	}
 	_ = s.repo.SetAppState(ctx, "cleanup.last_run_at", now.Format(time.RFC3339Nano))
 	_ = s.repo.SetAppState(ctx, "cleanup.deleted", strconv.Itoa(result.Deleted))
 	return result, nil
@@ -381,14 +403,17 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
+	s.mu.Lock()
+	last := s.lastResult
+	s.mu.Unlock()
 	return Status{
 		ActiveEntries:          count,
 		MaxUploadBytes:         s.cfg.Upload.MaxBytes,
 		DefaultRetention:       s.cfg.Retention.Default,
 		MaxRetention:           s.cfg.Retention.Max,
 		ShareLinksEnabled:      s.cfg.ShareLinksEnabled,
-		LastCleanupRunAt:       s.lastResult.RunAt,
-		LastCleanupDeleted:     s.lastResult.Deleted,
+		LastCleanupRunAt:       last.RunAt,
+		LastCleanupDeleted:     last.Deleted,
 		ThumbnailMaxDimension:  s.cfg.ThumbnailMaxDimension,
 		ConfiguredRetentionSet: append([]time.Duration(nil), s.cfg.Retention.Presets...),
 	}, nil

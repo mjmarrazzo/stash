@@ -36,6 +36,7 @@ func main() {
 	}
 	defer db.Close()
 
+	repo := sqlite.NewRepository(db)
 	service := app.NewService(app.ServiceConfig{
 		Retention: domain.RetentionConfig{
 			Default: cfg.DefaultRetention,
@@ -51,7 +52,7 @@ func main() {
 		PublicURL:             cfg.PublicURL,
 		ShareLinksEnabled:     cfg.ShareLinksEnabled,
 		ThumbnailMaxDimension: cfg.ThumbnailMaxDimension,
-	}, sqlite.NewRepository(db), blob.NewStore(filepath.Join(cfg.DataDir, "blobs")), thumb.Generator{}, app.SystemClock{}, app.CryptoTokenGenerator{})
+	}, repo, blob.NewStore(filepath.Join(cfg.DataDir, "blobs")), thumb.Generator{}, app.SystemClock{}, app.CryptoTokenGenerator{})
 
 	cleanupRunner := jobs.NewCleanupRunner(cfg.CleanupInterval, func(ctx context.Context) (app.CleanupResult, error) {
 		result, err := service.RunCleanup(ctx, 100)
@@ -65,6 +66,7 @@ func main() {
 	cleanupCtx, cleanupCancel := context.WithCancel(ctx)
 	defer cleanupCancel()
 	_ = cleanupRunner.Start(cleanupCtx)
+	go service.WatchExpirations(cleanupCtx, repo.NextExpiry)
 
 	server := httpapi.NewServer(service, httpapi.Config{
 		AuthRequired:      cfg.AuthRequired,

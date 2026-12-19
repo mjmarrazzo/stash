@@ -1,54 +1,47 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { RefreshCw, Sun, Moon, X } from 'lucide-svelte';
+  import { ChevronDown, Moon, RefreshCw, Sun } from 'lucide-svelte';
   import { isDark, toggleTheme } from '$lib/theme';
-  import { kindTag, formatSize } from '$lib/format';
+  import { orderEntries, type Sort } from '$lib/stash';
+  import { watchEntries } from '$lib/events';
+  import { markShared, shouldPoll, syncLabel, updatedModal, type Modal } from '$lib/live';
+  import mark from '$lib/mark.svg';
   import AuthGate from '$lib/components/AuthGate.svelte';
   import Composer from '$lib/components/Composer.svelte';
+  import Dialog from '$lib/components/Dialog.svelte';
   import EntryList from '$lib/components/EntryList.svelte';
+  import Preview from '$lib/components/Preview.svelte';
   import QRModal from '$lib/components/QRModal.svelte';
   import SearchFilterBar from '$lib/components/SearchFilterBar.svelte';
   import StatusPanel from '$lib/components/StatusPanel.svelte';
   import {
-    ApiError,
-    clearEntries,
-    createShare,
-    createTextEntry,
-    deleteEntry,
-    listEntries,
-    login,
-    runtimeStatus,
-    sessionStatus,
-    uploadEntry
+    ApiError, clearEntries, createTextEntry, deleteEntry, listEntries,
+    login, runtimeStatus, sessionStatus, uploadEntry
   } from '$lib/api';
   import type { Entry, RuntimeStatus, SessionStatus } from '$lib/types';
 
   let entries = $state<Entry[]>([]);
-  let status = $state<RuntimeStatus | null>(null);
-  let session = $state<SessionStatus | null>(null);
-  let loading = $state(true);
-  let creating = $state(false);
+  let status = $state<RuntimeStatus>();
+  let session = $state<SessionStatus>();
+  let modal = $state<Modal<Entry>>();
   let authError = $state('');
+  let loadError = $state('');
   let toast = $state('');
+  let signingIn = $state(false);
+  let refreshing = $state(false);
+  let creating = $state(false);
+  let clearing = $state(false);
   let q = $state('');
   let type = $state('');
-  let sort = $state('newest');
-  let qrOpen = $state(false);
-  let qrValue = $state('');
-  let qrTitle = $state('');
-  let preview = $state<Entry | null>(null);
-
-  // Server returns newest-first; 'expiring' and 'largest' are applied client-side
-  // (the backend only supports created_at ordering).
-  let displayEntries = $derived.by(() => {
-    const list = [...entries];
-    if (sort === 'expiring') {
-      list.sort((a, b) => new Date(a.expiresAt).getTime() - new Date(b.expiresAt).getTime());
-    } else if (sort === 'largest') {
-      list.sort((a, b) => b.sizeBytes - a.sizeBytes);
-    }
-    return list;
-  });
+  let sort = $state<Sort>('newest');
+  let now = $state(Date.now());
+  let revision = 0;
+  let scheduled: ReturnType<typeof setTimeout>;
+  let live = $state(false);
+  const sync = $derived(syncLabel(live, loadError));
+  const unlocked = $derived(session && (!session.authRequired || session.authenticated));
+  const displayEntries = $derived(orderEntries(entries, sort));
+  const share = $derived(status?.shareLinksEnabled ? showShare : undefined);
 
   $effect(() => {
     if (!toast) return;
@@ -56,206 +49,252 @@
     return () => clearTimeout(handle);
   });
 
-  onMount(async () => {
-    await boot();
+  $effect(() => {
+    if (!unlocked) return;
+    return watchEntries(scheduleRefresh, (connected) => (live = connected));
+  });
+
+  $effect(() => {
+    if (!unlocked) return;
+    scheduleRefresh(q, type);
+    return () => clearTimeout(scheduled);
+  });
+
+  // A local write and its broadcast normally arrive together.
+  function scheduleRefresh(query = q, kind = type) {
+    clearTimeout(scheduled);
+    scheduled = setTimeout(() => refresh(query, kind), query ? 150 : 40);
+  }
+
+  onMount(() => {
+    boot();
+    const handle = setInterval(() => {
+      now = Date.now();
+      if (shouldPoll(live, loadError)) syncVisible();
+    }, 30_000);
+    return () => clearInterval(handle);
   });
 
   async function boot() {
-    loading = true;
+    loadError = '';
     try {
       session = await sessionStatus();
-      if (!session.authRequired || session.authenticated) {
-        await refresh();
-      }
-    } finally {
-      loading = false;
+    } catch {
+      loadError = 'Could not connect to Stash.';
     }
   }
 
-  async function refresh() {
-    [entries, status] = await Promise.all([
-      listEntries({ type, q, sort: 'created_desc', limit: 50 }),
-      runtimeStatus().catch(() => null)
-    ]);
+  function syncVisible() {
+    if (unlocked && !document.hidden && !refreshing) refresh();
+  }
+
+  async function refresh(query = q, kind = type) {
+    const request = ++revision;
+    refreshing = true;
+    try {
+      const [list, info] = await Promise.all([
+        listEntries({ type: kind, q: query, limit: 50 }),
+        runtimeStatus()
+      ]);
+      if (request !== revision || query !== q || kind !== type) return;
+      entries = list;
+      modal = updatedModal(modal, list);
+      status = info;
+      now = Date.now();
+      loadError = '';
+    } catch (error) {
+      if (request !== revision) return;
+      if (error instanceof ApiError && error.status === 401) {
+        modal = undefined;
+        status = undefined;
+        session = { authRequired: true, authenticated: false };
+      } else {
+        loadError = 'Could not refresh entries.';
+      }
+    } finally {
+      if (request === revision) refreshing = false;
+    }
   }
 
   async function signIn(secret: string) {
     authError = '';
+    signingIn = true;
     try {
       session = await login(secret);
-      await refresh();
     } catch (error) {
-      authError = error instanceof ApiError ? error.message : 'Sign in failed';
+      authError = error instanceof ApiError && error.status === 401
+        ? 'Incorrect passphrase. Try again.'
+        : 'Could not unlock Stash. Try again.';
+    } finally {
+      signingIn = false;
     }
   }
 
-  async function saveText(body: string, retention: string, share: boolean) {
+  function resetFilters() {
+    q = '';
+    type = '';
+  }
+
+  function afterSave() {
+    resetFilters();
+    scheduleRefresh();
+    sort = 'newest';
+  }
+
+  async function saveText(body: string, retention: string) {
     creating = true;
     try {
-      await createTextEntry({ body, retention, share });
+      await createTextEntry({ body, retention, share: false });
       toast = 'Saved';
-      await refresh();
+      afterSave();
+      return true;
     } catch (error) {
-      toast = error instanceof Error ? error.message : 'Save failed';
+      toast = error instanceof ApiError ? error.message : 'Could not save. Try again.';
+      return false;
     } finally {
       creating = false;
     }
   }
 
-  async function uploadFiles(files: FileList | File[], retention: string, share: boolean) {
+  async function uploadFiles(files: File[], retention: string) {
     creating = true;
     try {
-      for (const file of Array.from(files)) {
-        await uploadEntry(file, retention, share);
-      }
+      for (const file of files) await uploadEntry(file, retention, false);
       toast = 'Uploaded';
-      await refresh();
     } catch (error) {
-      toast = error instanceof Error ? error.message : 'Upload failed';
+      toast = error instanceof ApiError ? error.message : 'Upload failed. Try again.';
     } finally {
       creating = false;
+      afterSave();
     }
   }
 
-  async function copyEntry(entry: Entry) {
-    const value = entry.type === 'url' ? entry.url : entry.body;
-    if (!value) return;
+  async function copyEntry(value: string) {
     try {
       await navigator.clipboard.writeText(value);
       toast = 'Copied';
     } catch {
-      toast = 'Copy failed';
+      toast = 'Clipboard unavailable. Select the text in the preview to copy it.';
     }
   }
 
+  function close() {
+    modal = undefined;
+    toast = '';
+  }
+
   async function removeEntry(entry: Entry) {
-    await deleteEntry(entry.id);
-    toast = 'Deleted';
-    await refresh();
+    close();
+    try {
+      await deleteEntry(entry.id);
+      toast = 'Deleted';
+    } catch {
+      toast = 'Could not delete entry.';
+    }
+    scheduleRefresh();
   }
 
   async function clearAll() {
-    const result = await clearEntries();
-    toast = `Cleared ${result.deleted}`;
-    await refresh();
+    clearing = true;
+    try {
+      const result = await clearEntries();
+      close();
+      toast = `Cleared ${result.deleted}`;
+    } catch {
+      close();
+      toast = 'Could not clear entries.';
+    } finally {
+      clearing = false;
+    }
+    scheduleRefresh();
   }
 
-  async function showShare(entry: Entry) {
-    const share = await createShare(entry.id);
-    qrValue = share.shareUrl;
-    qrTitle = entry.title;
-    qrOpen = true;
+  function shared(id: string) {
+    // A quick reopen must see the replacement warning even before the next snapshot.
+    revision++;
+    entries = markShared(entries, id);
+    scheduleRefresh();
   }
 
-  async function updateFilters(next: { q: string; type: string; sort: string }) {
-    q = next.q;
-    type = next.type;
-    sort = next.sort;
-    await refresh();
+  function showShare(entry: Entry) {
+    modal = { kind: 'qr', entry };
   }
 </script>
 
-{#if session?.authRequired && !session.authenticated}
-  <AuthGate loading={loading} error={authError} onsubmit={signIn} />
+<svelte:head><link rel="icon" href={mark} /></svelte:head>
+<svelte:window onfocus={syncVisible} ononline={syncVisible} />
+
+{#if session && !unlocked}
+  <AuthGate loading={signingIn} error={authError} onsubmit={signIn} />
 {:else}
-  <main class="mx-auto w-full max-w-[1120px] px-4 pb-48 pt-6 sm:px-7 lg:pb-12 lg:pt-9">
-    <header class="flex items-start justify-between gap-3 pb-5">
-      <div>
-        <h1 class="text-title text-ink sm:text-display">Stash</h1>
-        <p class="mt-0.5 text-caption text-ink-sub">Temporary handoff for text, links, images, and small files.</p>
-      </div>
-      <div class="flex shrink-0 items-center gap-2">
+  <main class="mx-auto w-full max-w-[960px] px-4 pb-14 pt-5 sm:px-8 sm:pt-10">
+    <header class="mb-6 flex items-center gap-1 sm:mb-8 sm:gap-2">
+      <h1 class="mr-auto flex items-center gap-2 text-[26px] font-bold tracking-[-.045em] sm:gap-2.5 sm:text-[30px]">
+        <img src={mark} alt="" class="w-8 sm:w-9" />Stash
+      </h1>
+      {#if status}
         <button
-          class="focus-ring rounded-btn border border-edge bg-surface p-2 text-ink-sub hover:border-edge-strong hover:text-ink"
-          onclick={toggleTheme}
-          aria-label="Toggle theme"
+          class="action !px-2 text-[13px]"
+          title="Server status"
+          aria-label="Server status"
+          onclick={() => (modal = { kind: 'status' })}
         >
-          {#if $isDark}<Sun size={16} />{:else}<Moon size={16} />{/if}
+          <span class="size-2 rounded-full {loadError ? 'bg-danger' : live ? 'bg-emerald-500' : 'bg-warn'}"></span>
+          <span class="max-[359px]:hidden">{sync}</span>
+          <ChevronDown size={14} />
         </button>
-        <button
-          class="focus-ring inline-flex items-center gap-2 rounded-btn border border-edge bg-surface px-3 py-2 text-caption font-medium text-ink-sub hover:border-edge-strong hover:text-ink"
-          onclick={refresh}
-        >
-          <RefreshCw size={15} />
-          <span class="hidden sm:inline">Refresh</span>
+        <span class="mx-0.5 h-5 w-px bg-edge sm:mx-1"></span>
+        <button class="icon" aria-label="Refresh" title="Refresh" disabled={refreshing} onclick={() => refresh()}>
+          <RefreshCw size={18} class={refreshing ? 'animate-spin' : ''} />
         </button>
-      </div>
+      {/if}
+      <button class="icon" aria-label="Toggle theme" title="Toggle theme" onclick={toggleTheme}>
+        {#if $isDark}<Sun size={20} />{:else}<Moon size={20} />{/if}
+      </button>
     </header>
 
-    <div class="lg:grid lg:grid-cols-[1fr_272px] lg:items-start lg:gap-5">
-      <!-- left column: composer (sticky bottom dock on mobile, in-flow on desktop) + filters + list -->
-      <div class="min-w-0">
-        <div
-          class="fixed inset-x-0 bottom-0 z-30 border-t border-edge bg-surface px-4 pb-9 pt-2.5 shadow-pop lg:static lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
-        >
-          <div class="mx-auto max-w-[1120px] lg:max-w-none">
-            <Composer {creating} presets={status?.retentionPresets} defaultRetention={status?.defaultRetention} oncreate={saveText} onupload={uploadFiles} onclear={clearAll} />
-          </div>
-        </div>
-
-        <SearchFilterBar {q} {type} {sort} onchange={updateFilters} />
-        <EntryList entries={displayEntries} {loading} oncopy={copyEntry} ondelete={removeEntry} onshare={showShare} onpreview={(entry) => (preview = entry)} />
+    {#if loadError}
+      <div role="alert" class="panel mb-4 flex items-center justify-between gap-2 px-4 py-2">
+        {loadError}
+        <button class="action text-accent" onclick={() => unlocked ? refresh() : boot()}>Retry</button>
       </div>
-
-      <aside class="hidden lg:block">
-        <StatusPanel {status} authRequired={session?.authRequired ?? false} />
-      </aside>
-    </div>
+    {/if}
+    {#if status}
+      <Composer {creating} {status} oncreate={saveText} onupload={uploadFiles} />
+      <SearchFilterBar bind:q bind:type bind:sort count={status.activeEntries} onclear={() => (modal = { kind: 'clear' })} />
+      <EntryList
+        entries={displayEntries}
+        {now}
+        filtered={!!q || !!type}
+        onreset={resetFilters}
+        oncopy={copyEntry}
+        ondelete={removeEntry}
+        onshare={share}
+        onpreview={(entry) => { toast = ''; modal = { kind: 'preview', entry }; }}
+      />
+    {:else if !loadError}
+      <div class="panel h-44 animate-pulse" role="status" aria-label="Loading stash"></div>
+    {/if}
   </main>
 
-  {#if toast}
-    <div
-      class="fixed bottom-44 left-1/2 z-[60] -translate-x-1/2 animate-toastIn rounded-[9px] bg-ink px-3.5 py-2.5 text-caption font-medium text-page shadow-modal sm:bottom-6 lg:left-auto lg:right-6 lg:translate-x-0"
-      role="status"
-    >{toast}</div>
+  {#if modal?.kind === 'status' && status}
+    <Dialog title="Server status" onclose={close}>
+      <StatusPanel {status} {live} authRequired={!!session?.authRequired} />
+    </Dialog>
+  {:else if modal?.kind === 'clear'}
+    <Dialog title="Clear all entries?" onclose={close}>
+      <p class="text-sub">This permanently deletes every active entry for everyone using this stash.</p>
+      <div class="mt-6 flex justify-end gap-2">
+        <button class="action" onclick={close}>Cancel</button>
+        <button class="primary !bg-[#ba2946]" disabled={clearing} onclick={clearAll}>Clear all</button>
+      </div>
+    </Dialog>
+  {:else if modal?.kind === 'qr'}
+    <QRModal entry={modal.entry} onclose={close} onshared={shared} />
+  {:else if modal?.kind === 'preview'}
+    <Preview entry={modal.entry} feedback={toast} onclose={close} oncopy={copyEntry} onshare={share} ondelete={removeEntry} />
   {/if}
-
-  <QRModal open={qrOpen} value={qrValue} title={qrTitle} onclose={() => (qrOpen = false)} />
-
-  {#if preview}
-    <button class="fixed inset-0 z-40 animate-fadeIn bg-black/50" aria-label="Close preview" onclick={() => (preview = null)}></button>
-    <div
-      class="fixed inset-x-0 bottom-0 z-50 flex max-h-[78%] animate-sheetIn flex-col rounded-t-[20px] bg-surface shadow-modal sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-[560px] sm:max-w-[94vw] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:animate-modalIn sm:rounded-card"
-      role="dialog"
-      aria-modal="true"
-    >
-      <div class="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-edge-strong sm:hidden"></div>
-      <div class="flex shrink-0 items-center justify-between gap-3 border-b border-edge px-5 py-3.5">
-        <div class="flex min-w-0 items-center gap-2.5">
-          <span class="font-mono text-tag uppercase text-accent">{kindTag(preview.type)}</span>
-          <h2 class="truncate text-label text-ink">{preview.title}</h2>
-        </div>
-        <button class="focus-ring -mr-1 rounded-btn p-1 text-ink-sub hover:text-ink" onclick={() => (preview = null)} aria-label="Close preview">
-          <X size={18} />
-        </button>
-      </div>
-
-      <div class="min-h-0 flex-1 overflow-auto px-5 py-4">
-        {#if preview.type === 'image'}
-          <img src={preview.contentUrl} alt={preview.title} class="mx-auto max-h-[60vh] w-auto rounded-field border border-edge object-contain" />
-        {:else if preview.type === 'url' && preview.url}
-          <a class="block break-all font-mono text-[12.5px] leading-relaxed text-accent" href={preview.url} target="_blank" rel="noreferrer">{preview.url}</a>
-        {:else if preview.body}
-          <pre class="max-h-[50vh] overflow-auto whitespace-pre-wrap rounded-field border border-edge bg-surface-2 p-3 font-mono text-[12px] text-ink">{preview.body}</pre>
-        {:else}
-          <div class="flex items-center gap-3 rounded-field border border-edge bg-surface-2 p-3">
-            <span class="font-mono text-tag uppercase text-ink-sub">{kindTag(preview.type)}</span>
-            <span class="truncate text-caption text-ink">{preview.filename ?? preview.title}</span>
-            <span class="ml-auto font-mono text-meta text-ink-faint">{formatSize(preview.sizeBytes)}</span>
-          </div>
-        {/if}
-      </div>
-
-      <div class="flex shrink-0 items-center gap-4 border-t border-edge px-5 py-3 font-mono text-tag">
-        {#if preview.type === 'text' || preview.type === 'url'}
-          <button type="button" class="text-accent hover:opacity-80" onclick={() => copyEntry(preview!)}>COPY</button>
-        {/if}
-        {#if preview.type === 'image' || preview.type === 'file'}
-          <a class="text-ink-sub hover:text-ink" href={preview.contentUrl}>DOWNLOAD</a>
-        {/if}
-        <button type="button" class="text-ink-sub hover:text-ink" onclick={() => { showShare(preview!); preview = null; }}>QR</button>
-        <button type="button" class="ml-auto text-ink-sub hover:text-danger" onclick={() => { removeEntry(preview!); preview = null; }}>DEL</button>
-      </div>
-    </div>
+  {#if toast && !modal}
+    <div class="feedback" role="status">{toast}</div>
   {/if}
 {/if}

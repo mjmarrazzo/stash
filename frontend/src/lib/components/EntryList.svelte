@@ -1,40 +1,37 @@
 <script lang="ts">
+  import { SearchX } from 'lucide-svelte';
+  import empty from '$lib/empty.svg';
   import EntryCard from './EntryCard.svelte';
   import type { Entry } from '$lib/types';
 
-  let {
-    entries,
-    loading = false,
-    oncopy,
-    ondelete,
-    onshare,
-    onpreview
-  }: {
+  let { entries, filtered, onreset, oncopy, ondelete, onshare, onpreview, now }: {
     entries: Entry[];
-    loading?: boolean;
-    oncopy: (entry: Entry) => void;
+    filtered: boolean;
+    onreset: () => void;
+    oncopy: (value: string) => void;
     ondelete: (entry: Entry) => void;
-    onshare: (entry: Entry) => void;
+    onshare?: (entry: Entry) => void;
     onpreview: (entry: Entry) => void;
+    now: number;
   } = $props();
 </script>
 
-<div class="overflow-hidden rounded-card border border-edge bg-surface shadow-card">
-  {#if loading}
-    {#each Array(3) as _, i (i)}
-      <div class="flex items-center gap-3 border-t border-edge px-4 py-3 first:border-t-0">
-        <div class="skeleton h-[38px] w-[38px] shrink-0 animate-shimmer rounded-field"></div>
-        <div class="flex-1 space-y-2">
-          <div class="skeleton h-[11px] w-[46%] animate-shimmer rounded"></div>
-          <div class="skeleton h-2 w-[27%] animate-shimmer rounded"></div>
-        </div>
-      </div>
-    {/each}
-  {:else if entries.length === 0}
-    <p class="px-4 py-10 text-center text-caption text-ink-faint">No active entries</p>
-  {:else}
+{#if entries.length}
+  <div class="panel mt-4 divide-y divide-edge">
     {#each entries as entry (entry.id)}
-      <EntryCard {entry} {oncopy} {ondelete} {onshare} {onpreview} />
+      <EntryCard {entry} {now} {oncopy} {ondelete} {onshare} {onpreview} />
     {/each}
-  {/if}
-</div>
+  </div>
+{:else}
+  <div class="flex flex-col items-center px-2 py-12 text-center sm:py-16" role="status">
+    {#if filtered}
+      <SearchX size={32} class="mb-4 text-sub" />
+      <h3 class="text-lg font-semibold">No matching entries</h3>
+      <button onclick={onreset} class="action text-accent">Clear filters</button>
+    {:else}
+      <img src={empty} alt="" width="210" height="126" class="mb-4" />
+      <h3 class="text-xl font-semibold tracking-tight">Your stash is empty</h3>
+      <p class="mt-1.5 max-w-[26rem] text-balance leading-relaxed text-sub">Paste text or upload a file to pick it up on another device.</p>
+    {/if}
+  </div>
+{/if}

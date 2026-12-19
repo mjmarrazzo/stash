@@ -1,87 +1,69 @@
 <script lang="ts">
-  import { Search } from 'lucide-svelte';
+  import {
+    ArrowDownWideNarrow, ChevronDown, File, Image, Layers, Link2, Search, Text, Trash2
+  } from 'lucide-svelte';
+  import type { Sort } from '$lib/stash';
 
-  let {
-    q,
-    type,
-    sort,
-    onchange
-  }: {
+  let { q = $bindable(), type = $bindable(), sort = $bindable(), count, onclear }: {
     q: string;
     type: string;
-    sort: string;
-    onchange: (next: { q: string; type: string; sort: string }) => void;
+    sort: Sort;
+    count: number;
+    onclear: () => void;
   } = $props();
 
   const kinds = [
-    { value: '', label: 'ALL' },
-    { value: 'text', label: 'TXT' },
-    { value: 'url', label: 'URL' },
-    { value: 'image', label: 'IMG' },
-    { value: 'file', label: 'FILE' }
+    { value: '', label: 'All', icon: Layers },
+    { value: 'text', label: 'Text', icon: Text },
+    { value: 'url', label: 'Links', icon: Link2 },
+    { value: 'image', label: 'Images', icon: Image },
+    { value: 'file', label: 'Files', icon: File }
   ];
-
-  const sorts = [
-    { value: 'newest', label: 'Newest' },
-    { value: 'expiring', label: 'Expiring soon' },
-    { value: 'largest', label: 'Largest' }
-  ];
-
-  let sortOpen = $state(false);
-  const sortLabel = $derived(sorts.find((s) => s.value === sort)?.label ?? 'Newest');
-
-  function emit(next: Partial<{ q: string; type: string; sort: string }>) {
-    onchange({ q, type, sort, ...next });
-  }
+  const sorts = { newest: 'Newest first', expiring: 'Expiring soon', largest: 'Largest first' };
 </script>
 
-<div class="my-3 flex flex-wrap items-center gap-2">
-  <label class="relative min-w-[180px] flex-1">
-    <Search class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" size={16} />
+<div class="mb-4 mt-9 flex flex-wrap items-center gap-2 sm:mb-3 sm:mt-11 sm:gap-3">
+  <h2 class="mr-auto flex items-center gap-2.5 text-[21px] font-semibold tracking-tight sm:text-2xl">
+    Your stash
+    <span class="rounded-lg bg-tint px-2.5 py-0.5 text-sm font-semibold tabular-nums text-accent">{count}</span>
+  </h2>
+  <label class="field order-last h-10 w-full sm:order-none sm:w-[218px]">
+    <Search size={17} />
     <input
-      value={q}
-      oninput={(event) => emit({ q: event.currentTarget.value })}
-      placeholder="Search active entries"
-      class="focus-ring w-full rounded-field border border-edge bg-surface py-1.5 pl-9 pr-3 text-caption text-ink placeholder:text-ink-faint"
+      type="search"
+      bind:value={q}
+      aria-label="Search entries"
+      placeholder="Search entries…"
+      class="min-w-0 flex-1 bg-transparent text-base text-ink outline-none sm:text-sm"
     />
   </label>
+  <label class="select -mr-2 !px-2 text-[13px] sm:mr-0 sm:border sm:border-edge sm:bg-surface sm:!px-3 sm:text-sm">
+    <ArrowDownWideNarrow size={16} />
+    {sorts[sort]}
+    <ChevronDown size={15} />
+    <select aria-label="Sort entries" bind:value={sort}>
+      {#each Object.entries(sorts) as [key, label]}
+        <option value={key}>{label}</option>
+      {/each}
+    </select>
+  </label>
+</div>
 
-  <div class="flex items-center gap-1 overflow-x-auto" role="group" aria-label="Filter by kind">
-    {#each kinds as kind (kind.value)}
+<div class="flex items-center justify-between gap-1 border-b border-edge">
+  <div role="group" aria-label="Filter by kind" class="flex flex-1 justify-between sm:justify-start sm:gap-3">
+    {#each kinds as kind}
       <button
-        type="button"
-        onclick={() => emit({ type: kind.value })}
+        class="-mb-px flex h-11 items-center justify-center gap-2 border-b-2 border-transparent px-1 text-[13px] font-medium text-sub hover:text-ink aria-pressed:border-accent aria-pressed:text-accent sm:px-3 sm:text-sm"
+        onclick={() => (type = kind.value)}
         aria-pressed={type === kind.value}
-        class="shrink-0 rounded-chip border px-2.5 py-1.5 font-mono text-tag transition-colors {type === kind.value
-          ? 'border-ink bg-ink text-page'
-          : 'border-edge text-ink-sub hover:border-edge-strong'}"
-      >{kind.label}</button>
+      >
+        <kind.icon size={16} class="hidden sm:block" />{kind.label}
+      </button>
     {/each}
   </div>
-
-  <div class="relative">
-    <button
-      type="button"
-      onclick={() => (sortOpen = !sortOpen)}
-      class="focus-ring rounded-field border border-edge bg-surface px-3 py-1.5 text-caption text-ink-sub hover:border-edge-strong"
-    >{sortLabel} ▾</button>
-    {#if sortOpen}
-      <div
-        class="absolute right-0 z-20 mt-1 w-40 animate-modalIn rounded-field border border-edge bg-surface p-1 shadow-pop"
-        role="menu"
-      >
-        {#each sorts as option (option.value)}
-          <button
-            type="button"
-            role="menuitemradio"
-            aria-checked={sort === option.value}
-            onclick={() => { emit({ sort: option.value }); sortOpen = false; }}
-            class="block w-full rounded-btn px-2.5 py-1.5 text-left text-caption transition-colors hover:bg-surface-2 {sort === option.value
-              ? 'text-accent'
-              : 'text-ink-sub'}"
-          >{option.label}</button>
-        {/each}
-      </div>
-    {/if}
-  </div>
+  {#if count}
+    <button title="Clear all" aria-label="Clear all" class:invisible={!!q || !!type} class="action !px-2 hover:text-danger" onclick={onclear}>
+      <Trash2 size={15} /><span class="hidden text-[13px] sm:inline">Clear all</span>
+    </button>
+  {/if}
 </div>

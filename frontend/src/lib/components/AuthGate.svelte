@@ -1,38 +1,32 @@
 <script lang="ts">
-  let { loading = false, error = '', onsubmit }: { loading?: boolean; error?: string; onsubmit: (secret: string) => void } = $props();
-  let secret = $state('');
+  import mark from '$lib/mark.svg';
 
-  function submit() {
-    onsubmit(secret);
-  }
+  let { loading, error, onsubmit }: {
+    loading: boolean;
+    error: string;
+    onsubmit: (secret: string) => void;
+  } = $props();
+  let secret = $state('');
 </script>
 
-<div class="flex min-h-screen w-full items-center justify-center bg-page px-5">
-  <div class="w-[340px] rounded-[14px] border border-edge bg-surface p-6 shadow-modal">
-    <div class="mb-4 h-3 w-3 rounded-[3px] bg-accent"></div>
-    <h1 class="text-display text-ink">Stash is locked</h1>
-    <p class="mt-1 text-caption text-ink-sub">Enter the passphrase to unlock this stash.</p>
-
-    <form class="mt-5 space-y-3" onsubmit={(event) => { event.preventDefault(); submit(); }}>
+<main class="grid min-h-dvh place-items-center p-5">
+  <form
+    class="panel w-full max-w-sm space-y-4 p-7"
+    onsubmit={(event) => { event.preventDefault(); onsubmit(secret); }}
+  >
+    <img src={mark} alt="" width="38" height="38" />
+    <h1 class="text-2xl font-semibold tracking-tight">Stash is locked</h1>
+    <label class="block font-medium">
+      Passphrase
       <input
-        id="secret"
         bind:value={secret}
         type="password"
         autocomplete="current-password"
-        placeholder="Passphrase"
-        aria-label="Passphrase"
-        class="focus-ring w-full rounded-field border border-edge bg-surface px-3 py-2.5 text-body text-ink placeholder:text-ink-faint"
+        required
+        class="field mt-1.5 h-11 w-full text-base text-ink"
       />
-      {#if error}
-        <p class="text-caption text-danger">{error}</p>
-      {/if}
-      <button
-        type="submit"
-        disabled={loading}
-        class="focus-ring w-full rounded-btn bg-accent px-3 py-2.5 text-label font-semibold text-accent-ink transition disabled:cursor-not-allowed disabled:opacity-60 dark:shadow-glow"
-      >{loading ? 'Unlocking…' : 'Unlock'}</button>
-    </form>
-
-    <p class="mt-5 font-mono text-tag text-ink-faint">AUTH_PASSPHRASE · config.yaml</p>
-  </div>
-</div>
+    </label>
+    {#if error}<p role="alert" class="text-danger">{error}</p>{/if}
+    <button type="submit" disabled={loading} class="primary w-full">{loading ? 'Unlocking…' : 'Unlock'}</button>
+  </form>
+</main>

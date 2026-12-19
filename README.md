@@ -15,6 +15,7 @@ The common workflow is:
 - Text and URL entries.
 - Image and small-file uploads.
 - Paste-first responsive SvelteKit UI.
+- Live updates across devices using server-sent events (SSE).
 - Explicit copy buttons for text/URL handoff.
 - QR share links.
 - Search, filter, sort, delete, and clear active entries.
@@ -22,6 +23,19 @@ The common workflow is:
 - Background cleanup for expired entries.
 - Optional shared-passphrase auth.
 - Single-container Docker deployment.
+
+## Live updates
+
+Stash opens `GET /api/events` using the same authentication as the entries API.
+The stream sends `ready` on connection, `changed` after edits or expiry, and `ping` every 15 seconds.
+Each message contains only the signal name. Clients fetch entries and status on connection and after changes.
+Search, filters, sorting, and drafts stay local to each device.
+
+The header shows **Live** while the stream works.
+If streaming fails, visible tabs poll every 30 seconds and retry the connection automatically.
+For reverse proxies, disable response buffering on `/api/events` and allow idle times longer than 15 seconds.
+
+One Go process broadcasts changes in memory. Run a single Stash instance per database.
 
 ## Local Development
 

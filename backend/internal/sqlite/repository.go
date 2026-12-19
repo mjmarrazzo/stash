@@ -111,6 +111,15 @@ func (r *Repository) ListEntries(ctx context.Context, query app.ListEntriesQuery
 	return entries, nil
 }
 
+func (r *Repository) NextExpiry(ctx context.Context, now time.Time) (time.Time, error) {
+	var expiry sql.NullString
+	err := r.db.QueryRowContext(ctx, `SELECT MIN(expires_at) FROM entries WHERE expires_at > ?`, formatTime(now)).Scan(&expiry)
+	if err != nil || !expiry.Valid {
+		return time.Time{}, err
+	}
+	return time.Parse(time.RFC3339Nano, expiry.String)
+}
+
 func (r *Repository) ExpiredEntries(ctx context.Context, now time.Time, limit int) ([]app.Entry, error) {
 	if limit <= 0 || limit > 1000 {
 		limit = 100
