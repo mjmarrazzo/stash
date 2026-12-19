@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Clock3, Copy, Download, ExternalLink, File, Image, Link2, QrCode, Text, Trash2 } from 'lucide-svelte';
+  import { Clock3, Copy, Download, ExternalLink, File, Image, LinkHorizontal, QrCode, TextAlignStart, Trash } from '@lucide/svelte';
   import type { Entry } from '$lib/types';
   import { formatSize, timeLeft } from '$lib/format';
   import { entryView } from '$lib/stash';
@@ -13,7 +13,7 @@
     onpreview: (entry: Entry) => void;
   } = $props();
 
-  const icons = { text: Text, url: Link2, image: Image, file: File };
+  const icons = { text: TextAlignStart, url: LinkHorizontal, image: Image, file: File };
   const Icon = $derived(icons[entry.type]);
   const ttl = $derived(timeLeft(entry.expiresAt, now));
   const view = $derived(entryView(entry));
@@ -57,7 +57,7 @@
     {#if onshare}
       <button aria-label="Share QR" title="Share QR code" class="icon" onclick={() => onshare?.(entry)}><QrCode size={18} /></button>
     {/if}
-    <button aria-label="Delete" title="Delete" class="icon hover:text-danger" onclick={() => ondelete(entry)}><Trash2 size={17} /></button>
+    <button aria-label="Delete" title="Delete" class="icon hover:text-danger" onclick={() => ondelete(entry)}><Trash size={17} /></button>
   </div>
 </article>
 

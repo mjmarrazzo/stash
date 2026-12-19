@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ChevronDown, Clock3, CornerDownLeft, Paperclip, UploadCloud, X } from 'lucide-svelte';
+  import { ChevronDown, Clock3, CornerDownLeft, Paperclip, CloudUpload, X } from '@lucide/svelte';
   import { draftState, pasteTarget, retentionOptions } from '$lib/stash';
   import type { RuntimeStatus } from '$lib/types';
   import { formatSize } from '$lib/format';
@@ -64,7 +64,7 @@
 >
   {#if dragging}
     <div class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-accent bg-tint font-medium text-accent">
-      <UploadCloud size={22} /> Drop to upload
+      <CloudUpload size={22} /> Drop to upload
     </div>
   {/if}
   <textarea

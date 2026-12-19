@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { SearchX } from 'lucide-svelte';
+  import { SearchX } from '@lucide/svelte';
   import empty from '$lib/empty.svg';
   import EntryCard from './EntryCard.svelte';
   import type { Entry } from '$lib/types';
